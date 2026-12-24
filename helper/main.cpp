@@ -39,6 +39,8 @@ template <class T> struct Com {
   T* operator->() const { return p; }
 };
 
+#include "pause.h"
+
 static void* sharedMemory(const wchar_t* name, DWORD bytes) {
   HANDLE map = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, bytes, name);
   void* view = map ? MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, bytes) : nullptr;
@@ -203,7 +205,8 @@ class Helper {
   DWORD player = 0;
   struct Setting { float volume; BOOL muted; };
   std::map<std::wstring, Setting> original;  // what the player was set to on each output
-  std::string lastList;
+  std::string lastList, heard;      // heard: the program captured last
+  HANDLE game = nullptr;
   double nextScan = 0, nextTry = 0, nextReport = 0;
 
   std::mutex lock;                  // for everything below
@@ -250,6 +253,19 @@ class Helper {
     player = 0; control->peak = 0; control->player[0] = 0;
   }
 
+  void findGame() {
+    for (auto& [pid, name] : programs()) if (name == "acs" && !game) game = OpenProcess(SYNCHRONIZE, FALSE, pid);
+    if (!game) say("the game was not found, so the music can't be paused when it closes");
+  }
+
+  // Done while the player is still turned down, so that nothing is heard after the game.
+  void pauseMusic() {
+    int paused = 0;
+    HRESULT hr = media::pause([this](const std::string& app) { return !heard.empty() && suitability(heard, lower(app)) >= 2; }, paused);
+    say("the game has closed, players paused: %d (%08lx)", paused, (unsigned long)hr);
+    if (paused) Sleep(400);  // some fade out
+  }
+
   void scan() {
     HRESULT hr;
     { std::lock_guard<std::mutex> hold(lock); hr = ended; }
@@ -272,6 +288,7 @@ class Helper {
       sessions.scan();
       player = best; nextTry = 0;
       strncpy(control->player, best ? names[best].c_str() : "", sizeof control->player - 1);
+      if (best) heard = names[best];
       say("player: %s (%lu)", control->player, best);
     }
     if (!player) { control->state = NoPlayer; return; }
@@ -350,14 +367,20 @@ public:
   }
 
   void run() {
+    findGame();
     std::thread mover([this] { sound(); });
     uint32_t beat = control->gameBeat; double beatTime = seconds(); bool on = false;
     for (;; Sleep(20)) {
       control->helperBeat = control->helperBeat + 1;
       const double now = seconds();
       if (control->gameBeat != beat) { beat = control->gameBeat; beatTime = now; }
+      if (game && WaitForSingleObject(game, 0) == WAIT_OBJECT_0) {
+        if (control->pauseOnQuit) pauseMusic();
+        else say("the game has closed");
+        break;
+      }
       if (now - beatTime > 30) { say("the game is gone, closing"); break; }
-      const bool want = control->enabled && now - beatTime < 5;
+      const bool want = control->enabled && now - beatTime < (control->closing ? 20 : 5);
       if (want != on) { say(want ? "on" : "off"); on = want; nextScan = 0; if (!on) release(); }
       if (!on) { control->state = Idle; continue; }
       if (testing()) { if (player) release(); nextScan = 0; continue; }
@@ -375,7 +398,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   if (GetLastError() == ERROR_ALREADY_EXISTS) return 0;
   wchar_t path[MAX_PATH]; GetTempPathW(MAX_PATH, path); wcscat(path, L"ZCStereo.log");
   logFile = _wfopen(path, L"w");
-  say("ZC Stereo helper 1.0");
+  say("ZC Stereo helper 1.1");
   CoInitializeEx(nullptr, COINIT_MULTITHREADED);
   auto* control = static_cast<Control*>(sharedMemory(L"ZCStereo.Control", sizeof(Control)));
   void* memory[SPEAKERS];

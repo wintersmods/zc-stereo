@@ -28,7 +28,7 @@ ac=setmetatable({getCar=function() return CAR end,getCarID=function() return 's1
  stringToFFIStruct=function(s,d,n) assert(#s<n) ffi.copy(d,s) end,onRelease=function(f) RELEASE=f end,
  storage=function(t,p) p=p or '' return setmetatable({},{__index=function(_,k) assert(t[k]~=nil,k) local v=STORE[p..k] if v==nil then v=t[k] end return v end,
    __newindex=function(_,k,v) assert(type(v)==type(t[k]),k) STORE[p..k]=v end}) end,
- writeMemoryMappedFile=function(n,l) assert(n=='ZCStereo.Control') MMF=ffi.new('struct {'..l..'}') assert(ffi.sizeof(MMF)==224) return MMF end},strict'ac')
+ writeMemoryMappedFile=function(n,l) assert(n=='ZCStereo.Control') MMF=ffi.new('struct {'..l..'}') assert(ffi.sizeof(MMF)==232) return MMF end},strict'ac')
 ac.AudioEvent={fromFile=function(p) local e={params=p,dsp={},pos=vec3()} EVENTS[#EVENTS+1]=e
   function e:setVolumeMultipliers(...) e.mult={...} return e end
   function e:setDSPParameter(d,k,v) e.dsp[d..'/'..k]=v return e end
@@ -71,7 +71,7 @@ class App:
                 d.text((x1 if ha == -1 else (x1 + x2 - l) / 2 if ha == 0 else x2 - l, (y1 + y2) / 2 - z * .55), t, font=F, fill=col(c))
         return im
 # switched off: nothing is launched or captured
-a = App(); a.frame('on'); a.step(n=100, helper=False); a.frame(); assert not len(a.g.LAUNCHES) and a.mem('enabled') == 0 and a.said('Off')
+a = App(); a.g.SPEAKERS.setPauseOnQuit(False); a.frame('on'); a.step(n=100, helper=False); a.frame(); assert not len(a.g.LAUNCHES) and a.mem('enabled') == 0 and a.said('Off')
 # on without the window ever being opened
 b = App(); b.step(helper=False); assert len(b.g.LAUNCHES) == 1 and b.mem('enabled') == 1
 # on: helper launched once, retried after 8 s, sound sources made only when it answers
@@ -94,11 +94,14 @@ for _ in range(150):
     a.step(); t = a.mem('testSpeaker')
     if not seen or seen[-1] != t: seen.append(t)
 assert seen == [1, 2, 3, 4, 0], seen
-a.step(helper=False, n=30); assert not a.events(); a.step(n=3); assert len(a.events()) == 4; a.g.RELEASE(); assert a.mem('enabled') == 0
+a.step(helper=False, n=30); assert not a.events(); a.step(n=3); assert len(a.events()) == 4; a.g.SPEAKERS.setPauseOnQuit(True); a.step(); assert not a.mem('closing') and a.mem('pauseOnQuit') == 1; a.g.RELEASE(); assert a.mem('enabled') == 1 and a.mem('closing') == 1
+a.g.SPEAKERS.setPauseOnQuit(False); a.step(); assert a.mem('pauseOnQuit') == 0; a.g.RELEASE(); assert a.mem('enabled') == 0
 a.frame(); a.g.DRAW(); assert a.g.SPHERES == 4; a.g.NOW += 5; a.g.DRAW(); assert a.g.SPHERES == 4
 for w, h in ((360, 480), (900, 1100), (700, 480), (360, 1000)): b = App(1, w, h); b.frame()
 # the slider in the main window sets the same volume, and it is kept
 a = App(); a.step(n=5); assert a.g.SPEAKERS.isOn(); a.g.DRAG, a.g.DRAGX = '##volume', 100
 a.g.SPEAKERS.volumeSlider('Speaker volume', 0, 30, 400, 30); a.g.DRAG = None; a.step(); assert abs(a.events()[0].volume - .375) < .01 and abs(a.g.STORE.volume - .375) < .01
 a.frame('on'); a.step(); assert not a.g.SPEAKERS.isOn()
+# with the speakers off the helper still runs, to pause the music later
+a = App(); a.frame('on'); a.step(helper=False); assert len(a.g.LAUNCHES) == 1 and a.mem('enabled') == 0; a.step(n=3); assert not a.events()
 shot.save(OUT); print('app checks passed')

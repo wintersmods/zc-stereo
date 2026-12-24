@@ -94,8 +94,10 @@ struct Control {
   volatile uint32_t error;
   volatile uint32_t levelMode;
   volatile float peak;
+  volatile uint32_t pauseOnQuit;            // pause the music when the game closes
+  volatile uint32_t closing;                // the app is being unloaded, most likely with the game
   char source[128];                         // from the app: who Windows says is playing
   char player[64];                          // from the helper: program being captured
 };
-static_assert(sizeof(Control) == 224);
+static_assert(sizeof(Control) == 232);
 enum State : uint32_t { Idle = 0, NoPlayer = 1, Silent = 2, Playing = 3, Testing = 4, Failed = 5 };

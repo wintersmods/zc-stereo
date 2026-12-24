@@ -24,8 +24,8 @@ local strict=function(n) return {__index=function(_,k) error('unknown '..n..'.'.
 NOW=0 os.preciseClock=function() return NOW end
 local cur=vec2(0,0) local last=nil
 CLICK=nil BUTTONS={}
-OPEN={} SPEAKERS={on=false,volume=0.8}
-package.loaded.speakers={isOn=function() return SPEAKERS.on end,volumeSlider=function(t,x,y,w,h)
+OPEN={} SPEAKERS={on=false,volume=0.8,pause=true}
+package.loaded.speakers={isOn=function() return SPEAKERS.on end,pausesOnQuit=function() return SPEAKERS.pause end,setPauseOnQuit=function(v) SPEAKERS.pause=v end,volumeSlider=function(t,x,y,w,h)
  SPEAKERS.volume=require('look').slider('volume',t,SPEAKERS.volume*100,0,150,'%.0f%%',x,y,w,h)/100 end}
 DRAG=nil DRAGX=0
 ac=setmetatable({setWindowOpen=function(id,v) OPEN[id]=v end,isWindowOpen=function(id) return OPEN[id] or false end,currentlyPlaying=function() return MUSIC end,
@@ -99,6 +99,7 @@ a.g.MUSIC.isPlaying = True; a.g.MUSIC.trackPosition = 5; a.g.NOW = 21; assert '0
 a.g.NOW = 9999; assert a.frame().texts().count('4:35') == 2
 # bindings page opens and closes
 a = App(460, 300, **song); a.frame('##bindings'); a.frame(); assert sum(o[0] == 'control' for o in a.ops) == 3; bind = a.draw()
+a.frame('##pauseOnQuit'); assert not a.g.SPEAKERS.pause and 'Pause on quit: off' in a.frame().texts()
 a.frame('##done'); assert 'Asayake' in a.frame().texts()
 # the speaker volume only shows while the speakers are on
 a = App(460, 300, **song); assert 'Speaker volume' not in a.frame().texts(); a.g.SPEAKERS.on = True; assert '80%' in a.frame().texts()

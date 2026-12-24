@@ -1,5 +1,6 @@
 // Plays the game's part against the real ZCStereo.exe. Build like the helper, run on Windows or Wine:
 //   test_helper.exe <path to ZCStereo.exe>
+// Renamed to acs.exe and with a second argument it only starts the helper and quits, as the game does.
 #include <windows.h>
 #include <cstdio>
 #include "../helper/audio.h"
@@ -13,6 +14,7 @@ int main(int, char** v) {
   for (int i = 0; i < SPEAKERS; i++) { char n[40]; sprintf(n, "ZCStereo.%d", i + 1); s[i] = (StreamHeader*)map(n, STREAM_BYTES); }
   STARTUPINFOA si{sizeof si}; PROCESS_INFORMATION p{}, q{};
   CHECK(CreateProcessA(v[1], 0, 0, 0, 0, 0, 0, 0, &si, &p));
+  if (v[2]) { c->pauseOnQuit = c->enabled = 1; play(1500); CHECK(c->state != Idle); c->closing = 1; return 0; }
   play(1500); CHECK(c->helperBeat > 10); CHECK(c->state == Idle); CHECK(s[3]->rate == 48000 && s[3]->channels == 1 && s[3]->format == 5);
   CHECK(CreateProcessA(v[1], 0, 0, 0, 0, 0, 0, 0, &si, &q)); CHECK(WaitForSingleObject(q.hProcess, 3000) == WAIT_OBJECT_0);  // only one runs
   strcpy(c->source, "Spotify.exe"); c->enabled = 1; c->testSpeaker = 2; play(500);

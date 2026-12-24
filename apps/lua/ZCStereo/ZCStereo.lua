@@ -136,8 +136,12 @@ local function bindingsPage(x, y, w, h, gap)
     b.button:control(vec2(w * 0.6, row))
   end
   local ry = y + 3 * (row + gap)
-  if look.box('done', x, ry, w, row) then showBindings = false end
-  look.label('Done', size, x, ry, w, row, ui.Alignment.Center, look.text)
+  local half = (w - gap) / 2
+  local pauses = speakers.pausesOnQuit()
+  if look.box('pauseOnQuit', x, ry, half, row, pauses) then speakers.setPauseOnQuit(not pauses) end
+  look.label(pauses and 'Pause on quit: on' or 'Pause on quit: off', size, x, ry, half, row, ui.Alignment.Center, look.text)
+  if look.box('done', x + half + gap, ry, half, row) then showBindings = false end
+  look.label('Done', size, x + half + gap, ry, half, row, ui.Alignment.Center, look.text)
 end
 
 local function playerPage(x, y, w, h, gap)
@@ -165,7 +169,7 @@ local function playerPage(x, y, w, h, gap)
   local tw = x + w - tx
   local set = math.max(22, h * 0.12)
   if look.box('bindings', x + w - set * 2.6, y, set * 2.6, set) then showBindings = true end
-  look.label('Set buttons', set * 0.45, x + w - set * 2.6, y, set * 2.6, set, ui.Alignment.Center, look.dim)
+  look.label('Settings', set * 0.45, x + w - set * 2.6, y, set * 2.6, set, ui.Alignment.Center, look.dim)
   if look.box('speakers', x + w - set * 5.2 - gap, y, set * 2.6, set) then
     ac.setWindowOpen('speakers', not ac.isWindowOpen('speakers'))
   end

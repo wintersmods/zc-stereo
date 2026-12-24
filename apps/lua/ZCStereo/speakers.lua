@@ -16,12 +16,14 @@ local control = ac.writeMemoryMappedFile('ZCStereo.Control', [[
   uint32_t error;
   uint32_t levelMode;
   float peak;
+  uint32_t pauseOnQuit;
+  uint32_t closing;
   char source[128];
   char player[64];
 ]])
 
 local car = ac.getCar(0)
-local common = ac.storage({ enabled = true, volume = 0.8, markers = true })
+local common = ac.storage({ enabled = true, volume = 0.8, markers = true, pauseOnQuit = true })
 
 -- Speakers. Positions are in metres from the car's origin: x sideways, y up, z forward ------------------
 
@@ -100,7 +102,12 @@ local function launch()
     function(err) if err then launchError = tostring(err) end end)
 end
 
-ac.onRelease(function() control.enabled = 0 end)
+control.closing = 0
+ac.onRelease(function()
+  control.closing = 1
+  -- otherwise the helper keeps the player turned down until the game is gone and the music is paused
+  if not common.pauseOnQuit then control.enabled = 0 end
+end)
 
 function script.update(dt)
   local now = os.preciseClock()
@@ -113,9 +120,10 @@ function script.update(dt)
   local on = common.enabled or testing > 0
   control.enabled = on and 1 or 0
   control.testSpeaker = testing
+  control.pauseOnQuit = common.pauseOnQuit and 1 or 0
   if on then ac.stringToFFIStruct(ac.currentlyPlaying().sourceID or '', control.source, 128) end
 
-  if on and not helperAlive() and now - launched > 8 then launch() end
+  if (on or common.pauseOnQuit) and not helperAlive() and now - launched > 8 then launch() end
   local ready = on and helperAlive()
   if ready and not speakers[1].event then createEvents() end
   if not ready and speakers[1].event then disposeEvents() end
@@ -227,5 +235,7 @@ end
 
 return {
   isOn = function() return common.enabled end,
-  volumeSlider = volumeSlider
+  volumeSlider = volumeSlider,
+  pausesOnQuit = function() return common.pauseOnQuit end,
+  setPauseOnQuit = function(value) common.pauseOnQuit = value end
 }

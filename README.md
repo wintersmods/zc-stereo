@@ -7,10 +7,11 @@ ZC Stereo controls whatever is playing on your PC and plays it through four spea
 ## What it does
 
 - Shows the song, artist and cover, with play / pause, next and previous
-- Keys or wheel buttons for those three, which work with the window closed
+- Keys or wheel buttons for those three, set under **Settings**, which work with the window closed
 - Four speakers you can move, with markers in the car so you can see where they are. Positions are saved per car
 - Three sounds: **Old** (a tired factory radio), **Standard** and **Clear**
 - Speaker volume in the main window
+- Pauses the music when you quit the game. You can turn this off under **Settings**
 - Starts by itself. It turns your music player down in Windows so you don't hear the song twice, and puts it back when you leave the game
 
 ## What you need
@@ -37,7 +38,7 @@ Press **Speakers** in the main window. Pick a speaker and use the sliders to mov
 
 ## How it works
 
-The app is written in Lua. Lua can't record sound from another program, so a small helper, `ZCStereo.exe`, does that. It captures only the music player and hands the sound to the game through shared memory. It doesn't use the internet, records nothing to disk apart from its log, and closes itself about 30 seconds after the game does. The full source is in `helper`.
+The app is written in Lua. Lua can't record sound from another program, so a small helper, `ZCStereo.exe`, does that. It captures only the music player and hands the sound to the game through shared memory. It doesn't use the internet, records nothing to disk apart from its log, and closes itself with the game. The full source is in `helper`.
 
 ## Building the helper
 
