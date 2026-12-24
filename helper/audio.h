@@ -6,7 +6,7 @@
 #include <cstring>
 
 constexpr int RATE = 48000;
-constexpr int SPEAKERS = 4;                 // front left, front right, rear left, rear right
+constexpr int SPEAKERS = 5;                 // front left, front right, rear left, rear right, subwoofer
 constexpr int RING = 48 * 1024;             // samples kept per speaker, about a second
 
 // Layout of a live stream as CSP reads it. Same as in its own Mumble and web browser helpers:
@@ -40,6 +40,27 @@ public:
     }
     std::atomic_thread_fence(std::memory_order_seq_cst);
     h->written = before + int64_t(count) * int64_t(sizeof(float));
+  }
+};
+
+// What the subwoofer plays: both sides together, only the low notes (24 dB per octave).
+class Subwoofer {
+  struct Stage { double x1 = 0, x2 = 0, y1 = 0, y2 = 0; } stages[2];
+  double b0, a1, a2;
+public:
+  explicit Subwoofer(double frequency = 90) {
+    const double w = 6.283185307 * frequency / RATE, alpha = std::sin(w) / std::sqrt(2.0), a0 = 1 + alpha;
+    b0 = (1 - std::cos(w)) / 2 / a0; a1 = -2 * std::cos(w) / a0; a2 = (1 - alpha) / a0;
+  }
+  void process(const float* stereo, float* out, int frames) {
+    for (int i = 0; i < frames; i++) {
+      double v = (stereo[i * 2] + stereo[i * 2 + 1]) * 0.5;
+      for (Stage& s : stages) {
+        const double y = b0 * (v + 2 * s.x1 + s.x2) - a1 * s.y1 - a2 * s.y2;
+        s.x2 = s.x1; s.x1 = v; s.y2 = s.y1; s.y1 = y; v = y;
+      }
+      out[i] = float(std::fmax(-1.0, std::fmin(1.0, v)));
+    }
   }
 };
 
@@ -88,7 +109,7 @@ private:
 struct Control {
   volatile uint32_t gameBeat;               // the app adds 1 every frame
   volatile uint32_t enabled;
-  volatile uint32_t testSpeaker;            // 0: music, 1 to 4: beeps from that speaker only
+  volatile uint32_t testSpeaker;            // 0: music, 1 to 5: beeps from that speaker only
   volatile uint32_t helperBeat;
   volatile uint32_t state;
   volatile uint32_t error;

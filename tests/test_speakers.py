@@ -76,7 +76,7 @@ a = App(); a.g.SPEAKERS.setPauseOnQuit(False); a.frame('on'); a.step(n=100, help
 b = App(); b.step(helper=False); assert len(b.g.LAUNCHES) == 1 and b.mem('enabled') == 1
 # on: helper launched once, retried after 8 s, sound sources made only when it answers
 a.frame('on'); a.step(helper=False, n=50); assert len(a.g.LAUNCHES) == 1 and not a.events() and a.mem('enabled') == 1; a.step(helper=False, n=40); assert len(a.g.LAUNCHES) == 2
-a.step(n=5); ev = a.events(); assert len(ev) == 4 and [e.params.stream.name for e in ev] == ['ZCStereo.%d' % i for i in range(1, 5)] and ev[0].params.stream.size == 64 + 48 * 1024 * 4
+a.step(n=5); ev = a.events(); assert len(ev) == 5 and [e.params.stream.name for e in ev] == ['ZCStereo.%d' % i for i in range(1, 6)] and ev[0].params.stream.size == 64 + 48 * 1024 * 4
 assert a.L.eval('ffi.string(MMF.source)').startswith('AppleInc'); a.L.execute('MMF.state=3'); a.L.execute("ffi.copy(MMF.player,'applemusic')"); a.frame(); assert a.said('Playing applemusic'); shot = a.draw()
 # left speakers are on the left whichever way the axis runs, and all face inwards
 for left in (1, -1):
@@ -94,7 +94,7 @@ for _ in range(150):
     a.step(); t = a.mem('testSpeaker')
     if not seen or seen[-1] != t: seen.append(t)
 assert seen == [1, 2, 3, 4, 0], seen
-a.step(helper=False, n=30); assert not a.events(); a.step(n=3); assert len(a.events()) == 4; a.g.SPEAKERS.setPauseOnQuit(True); a.step(); assert not a.mem('closing') and a.mem('pauseOnQuit') == 1; a.g.RELEASE(); assert a.mem('enabled') == 1 and a.mem('closing') == 1
+a.step(helper=False, n=30); assert not a.events(); a.step(n=3); assert len(a.events()) == 5; a.g.SPEAKERS.setPauseOnQuit(True); a.step(); assert not a.mem('closing') and a.mem('pauseOnQuit') == 1; a.g.RELEASE(); assert a.mem('enabled') == 1 and a.mem('closing') == 1
 a.g.SPEAKERS.setPauseOnQuit(False); a.step(); assert a.mem('pauseOnQuit') == 0; a.g.RELEASE(); assert a.mem('enabled') == 0
 a.frame(); a.g.DRAW(); assert a.g.SPHERES == 4; a.g.NOW += 5; a.g.DRAW(); assert a.g.SPHERES == 4
 for w, h in ((360, 480), (900, 1100), (700, 480), (360, 1000)): b = App(1, w, h); b.frame()
@@ -104,4 +104,13 @@ a.g.SPEAKERS.volumeSlider('Speaker volume', 0, 30, 400, 30); a.g.DRAG = None; a.
 a.frame('on'); a.step(); assert not a.g.SPEAKERS.isOn()
 # with the speakers off the helper still runs, to pause the music later
 a = App(); a.frame('on'); a.step(helper=False); assert len(a.g.LAUNCHES) == 1 and a.mem('enabled') == 0; a.step(n=3); assert not a.events()
+# subwoofer: silent until switched on, sits in the middle at the back, loud outside, moves alone, joins the test, per car
+a = App(); a.step(n=5); e = a.events(); assert e[4].volume == 0 and e[0].volume > 0; a.g.SPHERES = 0; a.frame('subwoofer'); a.step(); a.g.DRAW(); assert a.g.SPHERES == 5
+assert e[4].volume > .5 and e[4].pos.x == 100 and e[4].pos.z < e[2].pos.z and e[4].dir.z == 1 and e[4].mult[2] > .8 and e[4].dsp['1/0'] == 20
+was = [e[i].pos.x for i in range(4)]; a.frame(drag='out', x=a.w); a.step(); assert e[4].pos.x > 101 and was == [e[i].pos.x for i in range(4)]
+a.frame(drag='own', x=a.w); a.step(); assert abs(e[4].volume - 1.2) < .01 and e[2].volume < .5; assert a.said('Subwoofer volume'); shot = a.draw()
+a.frame('test'); seen = set()
+for _ in range(150): a.step(); seen.add(a.mem('testSpeaker'))
+assert seen == {0, 1, 2, 3, 4, 5}; assert a.g.STORE['s13/subwoofer']
+a.frame('reset'); a.step(); assert e[4].pos.x == 100; a.frame('subwoofer'); a.step(); assert e[4].volume == 0
 shot.save(OUT); print('app checks passed')

@@ -23,6 +23,14 @@ int main() {
   { Level l; run(l, .0008f, 2); assert(run(l, .6f, .3f) <= 1); run(l, .0008f, 6); float o = run(l, .0008f, .2f); assert(std::fabs(o - .8f) < .01f); }
   { Level l; assert(run(l, 0, 30) == 0 && l.mode == Level::Unknown); }
   { Level l; float b[4] = {NAN, INFINITY, 0, 0}; l.process(b, 2); for (float x : b) assert(x == 0); }
+  // subwoofer: low notes pass, voices don't, both sides count, full level can't overshoot
+  auto sub = [](double hz, float left, float right) {
+    Subwoofer s; std::vector<float> in(RATE * 2), out(RATE); float top = 0;
+    for (int i = 0; i < RATE; i++) { const double v = sin(6.283185307 * hz * i / RATE); in[i * 2] = float(left * v); in[i * 2 + 1] = float(right * v); }
+    s.process(in.data(), out.data(), RATE); for (int i = RATE / 2; i < RATE; i++) top = std::fmax(top, std::fabs(out[i]));
+    return top;
+  };
+  assert(sub(35, 1, 1) > .9f && sub(35, 1, 1) <= 1); assert(std::fabs(sub(90, 1, 1) - .5f) < .02f); assert(sub(400, 1, 1) < .01f); assert(std::fabs(sub(35, 1, 0) * 2 - sub(35, 1, 1)) < .01f);
   // ring: wraps at the right place, picks one side, restarts from the beginning
   std::vector<char> m(STREAM_BYTES); Stream s; s.open(m.data()); auto* h = (StreamHeader*)m.data(); auto* r = (float*)(h + 1);
   std::vector<float> d(2000); int n = 0;

@@ -21,6 +21,7 @@ int main(int, char** v) {
   CHECK(c->state == Testing); long long a = s[1]->written; ULONGLONG t = GetTickCount64(); play(2000);
   double rate = double(s[1]->written - a) / 4 / (GetTickCount64() - t) * 1000; printf("samples per second: %.0f\n", rate); CHECK(rate > 47000 && rate < 49000);
   CHECK(loud(1) > 0.15f && loud(1) < 0.21f && loud(0) == 0 && loud(2) == 0 && loud(3) == 0);
+  c->testSpeaker = 5; play(1500); CHECK(loud(4) > 0.4f && loud(4) < 0.51f);
   c->testSpeaker = 0; play(1500); printf("music state %u error %08x\n", c->state, c->error); CHECK(c->state == NoPlayer || c->state == Failed); CHECK(s[1]->written == 0);
   c->enabled = 0; play(300); CHECK(c->state == Idle);
   c->enabled = 1; play(700); CHECK(c->state != Idle); Sleep(5600); CHECK(c->state == Idle);  // game hangs: lets go of the player

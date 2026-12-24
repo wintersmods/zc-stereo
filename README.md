@@ -9,6 +9,7 @@ ZC Stereo controls whatever is playing on your PC and plays it through four spea
 - Shows the song, artist and cover, with play / pause, next and previous
 - Keys or wheel buttons for those three, set under **Settings**, which work with the window closed
 - Four speakers you can move, with markers in the car so you can see where they are. Positions are saved per car
+- An optional subwoofer in the boot with its own volume, for tuned cars. It's off until you switch it on, and people outside can hear it thumping
 - Three sounds: **Old** (a tired factory radio), **Standard** and **Clear**
 - Speaker volume in the main window
 - Pauses the music when you quit the game. You can turn this off under **Settings**
@@ -28,7 +29,7 @@ Copy the `apps` folder into your `assettocorsa` folder, or drag the zip onto Con
 
 ## Setting up the speakers
 
-Press **Speakers** in the main window. Pick a speaker and use the sliders to move it. The one on the other side moves with it. **Test each speaker** beeps from each one in turn.
+Press **Speakers** in the main window. Pick a speaker and use the sliders to move it. The one on the other side moves with it. The subwoofer only plays the low notes, so you need headphones or speakers that go low to notice it. **Test each speaker** beeps from each one in turn.
 
 ## If something is wrong
 

@@ -210,8 +210,8 @@ class Helper {
   double nextScan = 0, nextTry = 0, nextReport = 0;
 
   std::mutex lock;                  // for everything below
-  Stream streams[SPEAKERS]; Capture capture; Level level;
-  std::vector<float> buffer;
+  Stream streams[SPEAKERS]; Capture capture; Level level; Subwoofer subwoofer;
+  std::vector<float> buffer, low;
   HRESULT ended = S_OK;
   double lastSound = -10, lastPacket = 0;
   ULONGLONG beepStart = 0; int64_t beepSamples = 0;
@@ -324,7 +324,10 @@ class Helper {
       lastPacket = now;
       if (level.peak > 0.0005f) lastSound = now;
       control->peak = std::fmax(level.peak, control->peak * 0.9f);
-      for (int i = 0; i < SPEAKERS; i++) streams[i].write(data + i % 2, frames, 2);
+      low.resize(frames);
+      subwoofer.process(data, low.data(), frames);
+      for (int i = 0; i < SPEAKERS - 1; i++) streams[i].write(data + i % 2, frames, 2);
+      streams[SPEAKERS - 1].write(low.data(), frames, 1);
     });
     control->levelMode = level.mode;
     if (FAILED(hr)) { ended = hr; capture.stop(); return; }
@@ -336,13 +339,14 @@ class Helper {
   void beeps(uint32_t speaker) {
     const ULONGLONG now = GetTickCount64();
     if (!beepStart) { beepStart = now; beepSamples = 0; for (auto& s : streams) s.stop(); }
+    const bool deep = speaker == SPEAKERS;  // a low note for the subwoofer
     const int64_t due = int64_t(now - beepStart) * RATE / 1000 + RATE / 50 - beepSamples;
     if (due <= 0) return;
     const int frames = int(std::min<int64_t>(due, RATE / 5));
     buffer.assign(frames * 2, 0.f);  // beeps, then silence for the other speakers
     for (int i = 0; i < frames; i++, beepSamples++) {
       const double t = double(beepSamples) / RATE, beat = fmod(t, 0.6);
-      if (beat < 0.25) buffer[i] = float(0.2 * sin(6.283185307 * 660 * t) * std::min(1.0, std::min(beat, 0.25 - beat) * 100));
+      if (beat < 0.25) buffer[i] = float((deep ? 0.5 : 0.2) * sin(6.283185307 * (deep ? 55 : 660) * t) * std::min(1.0, std::min(beat, 0.25 - beat) * 100));
     }
     for (uint32_t i = 0; i < SPEAKERS; i++) streams[i].write(buffer.data() + (i + 1 == speaker ? 0 : frames), frames, 1);
     control->state = Testing; control->peak = 0.2f;
@@ -398,7 +402,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   if (GetLastError() == ERROR_ALREADY_EXISTS) return 0;
   wchar_t path[MAX_PATH]; GetTempPathW(MAX_PATH, path); wcscat(path, L"ZCStereo.log");
   logFile = _wfopen(path, L"w");
-  say("ZC Stereo helper 1.1");
+  say("ZC Stereo helper 1.2");
   CoInitializeEx(nullptr, COINIT_MULTITHREADED);
   auto* control = static_cast<Control*>(sharedMemory(L"ZCStereo.Control", sizeof(Control)));
   void* memory[SPEAKERS];
